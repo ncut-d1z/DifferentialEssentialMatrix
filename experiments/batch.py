@@ -69,6 +69,7 @@ def paired(q, u):
         status[j] = r.status
         if r.status == "ok":
             pairs[j] = (r.v0, r.star)
+            w[j] = r.omega
         else:
             pairs[j] = np.nan
             w[j] = np.nan

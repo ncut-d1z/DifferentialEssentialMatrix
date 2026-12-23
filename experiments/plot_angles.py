@@ -52,7 +52,7 @@ def plot(path):
     fig,axes = plt.subplots(1,3,figsize=(14,4.6))
     fig.subplots_adjust(left=.055,right=.98,top=.70,bottom=.18,wspace=.31)
     header(fig,"Translation direction  /  separation sweep",
-           "1 px per frame   ·   +X translation, rotation toward +Y   ·   ratio 5   ·   First 200 trials and 10th–90th percentiles over 20 runs")
+           "1 px per frame   ·   +X translation, rotation toward +Y   ·   ratio 5   ·   Run 1 (200 trials)   ·   Band: P10–P90 of 20 runs")
     for ax,(k,title) in zip(axes,LABELS):
         draw(ax,ANGLES,[groups["matched",a,1.] for a in ANGLES],k,title,"Separation (deg)")
     save(fig,path,"separation")
@@ -77,7 +77,7 @@ def plot(path):
             fig,axes = plt.subplots(1,2,figsize=(11.5,4.85))
             fig.subplots_adjust(left=.08,right=.965,bottom=.16,top=.71,wspace=.29)
             header(fig,f"Figure 8 protocol   /   {a}° separation",
-                   "50 points   ·   ratio 5   ·   First 200 trials and 10th–90th percentiles over 20 runs")
+                   "50 points   ·   ratio 5   ·   Run 1 (200 trials)   ·   Band: P10–P90 of 20 runs")
             for ax,(k,title) in zip(axes,LABELS):
                 draw(ax,LEVELS,[groups["matched",a,s] for s in LEVELS],k,title,"Flow noise SD (pixels / frame)",True)
             pdf.savefig(fig)

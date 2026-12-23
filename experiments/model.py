@@ -70,6 +70,7 @@ class Pair:
     status: str
     v0: np.ndarray | None = None
     star: np.ndarray | None = None
+    omega: np.ndarray | None = None
 
 
 def solve(q, u, projection):
@@ -82,7 +83,7 @@ def solve(q, u, projection):
         if result.v_star_ma is None:
             return Pair("no_star")
         return Pair("ok", result.direction_ma,
-                    result.diagnostics.sign_decision.sign * result.v_star_ma)
+                    result.diagnostics.sign_decision.sign * result.v_star_ma, result.omega_ma)
     if projection != "perspective":
         raise ValueError(f"Unknown projection {projection}")
     opts = MaOptions()
@@ -101,7 +102,7 @@ def solve(q, u, projection):
         sign = ma.select_translation_sign(obs, chosen.omega_ma, v0, opts).sign
         if sign is None:
             return Pair(MaStatus.AMBIGUOUS_SIGN.value)
-        return Pair("ok", sign*v0, sign*chosen.v_ma)
+        return Pair("ok", sign*v0, sign*chosen.v_ma, chosen.omega_ma)
     except MaFailure as failure:
         return Pair(failure.status.value)
     except (np.linalg.LinAlgError, FloatingPointError, OverflowError):

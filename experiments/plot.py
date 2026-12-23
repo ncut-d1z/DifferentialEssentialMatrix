@@ -47,7 +47,7 @@ def fig8(folder):
     main, reps = read(folder, "figure8"), read(folder, "replicates")
     fig, axes = canvas("Translation direction  /  Figure 8 replication",
                        "X translation and X rotation   ·   ratio 5   ·   50 points   ·   "
-                       "Lines show the first 200 trials per level. Shading spans the 10th–90th percentiles of 20 runs.")
+                       "Run 1 (200 trials)   ·   Band: P10–P90 of 20 runs")
     x = col(main, "sigma_px")
     for ax, metric, title in zip(axes, ("bias", "sensitivity"),
                                  ("Bias of the mean direction", "Sensitivity about the mean")):

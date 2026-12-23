@@ -46,10 +46,37 @@
 
 [首组](results/angles/first.csv) · [各重复组](results/angles/blocks.csv) · [逐格合并](results/angles/summary.csv) · [极值与相关系数](results/angles/report.txt) · [融合研究](https://github.com/ncut-d1z/ImprovedDifferentialEssentialMatrix)
 
-```bash
-python -m experiments.angles --workers 4
-python -m experiments.plot_angles
-```
+### 为什么首组折线会超出阴影
+
+以 15°、2 px 的 $v^*$ 为例。图中每个点按 Ma §3.1 **先对估计向量做等权算术平均，再求平均向量与真方向的夹角**。首组的 200 个单位向量均有效，每个权重 0.005。其平均为 $(0.872641,-0.064130,0.000178)$，与 +X 夹角为 **4.2031°**。右图是相对平均方向的离散度。
+
+阴影来自 20 个这样的组统计量，含首组，各组均有 200 个结果。P10 为 1.0958°，P90 为 3.5853°，P95 为 3.8468°。首组恰为最大值。对排序后的 20 个值，NumPy 线性插值得到的 P95 在第 19 与第 20 个值之间。20 个偏差角的算术平均是 2.4030°，合并 4,000 个向量后求出的方向偏差是 1.2680°。求角度与平均交换顺序会改变结果。阴影只刻画逐点重复性，不能当作包住首组的误差界或置信区间。
+
+首组 Y 分量有 125 个为负，75 个为正，分别平均为 −0.24950 和 +0.24482。逐一删除任一估计后重算，首组偏差仍为 3.9007°–4.4602°。跨噪声档复用随机数，连续几档同时越界是可能的。36 × 20 个非零噪声格中，首组 $v^*$ 偏差有 22 格超过 P90，其中 7 格超过 P95。所有格都保留初始抽样次序。
+
+[逐次向量与留一法](results/angles/example_trials.csv) · [各组向量与偏差](results/angles/example_blocks.csv) · [统计量对照](results/angles/example_summary.csv) · [复核脚本](experiments/band_audit.py)
+
+## 固定 1 px，改变中心平移与旋转像速比
+
+沿用第 83 页 §3.1 图 3、4 的运动和单组试验次数，只研究 Ma 方法。沿 +Y 平移，绕 +X 以 1°/帧旋转。令 $R=\|v\|/(250\|\omega\|)$，每个光流分量的噪声标准差固定为 1 px/帧。R 从 0.25 到 10，步长 0.25。虚线标出原文的 1 和 5。横轴及左列纵轴采用对数刻度。
+
+![固定噪声的方向偏差和逐次角误差](results/ratios/ratios.png)
+
+上排按首组 500 次尝试中的有效向量取算术平均后求夹角，旋转直接平均估计的角速度向量。下排先逐次求与真值的夹角再取平均。阴影为 20 组对应量的 P10–P90。所有方法在相同成功样本上比较。下表和[合并图](results/ratios/pooled.png)改用每档全部有效向量重算，以便查看单组结果的波动。单位为度。
+
+| R | 有效 / 10,000 | $v_0$ 偏差 | $v^*$ 偏差 | 旋转方向偏差 | $v_0$ 平均角误差 | $v^*$ 平均角误差 | 旋转平均角误差 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.25 | 8,943 | 22.7726 | 9.0047 | 0.0888 | 88.397 | 85.255 | 9.078 |
+| 0.5 | 9,223 | 3.1491 | 1.0804 | 0.4153 | 81.010 | 69.520 | 19.904 |
+| 1 | 9,945 | 0.3189 | 0.0523 | 0.1110 | 22.702 | 16.571 | 16.754 |
+| 1.25 | 9,986 | 0.1718 | 0.2305 | 0.0791 | 11.319 | 12.204 | 11.716 |
+| 2.5 | 10,000 | 0.0206 | 0.0885 | 0.0320 | 3.056 | 11.139 | 9.250 |
+| 5 | 10,000 | 0.0066 | 0.1047 | 0.0323 | 1.388 | 11.632 | 9.271 |
+| 10 | 10,000 | 0.0028 | 0.1080 | 0.0332 | 0.679 | 11.980 | 9.312 |
+
+从 1 到 5，$v_0$ 改善最明显。$v^*$ 的平均角误差在 1 时较小，1.25 时排序已反转。旋转方向偏差随 R 的变化不单调，首组在 1 和 5 为 0.539°、0.627°，合并后为 0.111°、0.032°。逐次旋转角误差在 R 约为 2 后接近 9.3°。这些有限样本的方向偏差不等同于总体系统偏差。在 R 为 0.25 时，$v_0$ 平均向量的模仅 0.030，方向很不稳定。共尝试 400,000 次，2,145 次因定号不明退出。表中数值以成功为条件。
+
+[各组](results/ratios/blocks.csv) · [分位数](results/ratios/percentiles.csv) · [合并](results/ratios/pooled.csv) · [运行设置](results/ratios/run.json) · [同批数据的融合比较](https://github.com/ncut-d1z/ImprovedDifferentialEssentialMatrix)
 
 ## 重复检验与反例
 
@@ -97,6 +124,11 @@ python -m experiments.verify
 python -m experiments.run --out local-results --workers 4 --all-trials
 python -m experiments.verify --out local-results
 python -m experiments.plot --out local-results
+python -m experiments.ratios --workers 4 --out local-results/ratios
+python -m experiments.plot_ratios --out local-results/ratios
+python -m experiments.angles --workers 4 --out local-results/angles
+python -m experiments.plot_angles --out local-results/angles
+python -m experiments.band_audit --out local-results/angles
 ```
 
 [原始代码及校验值](PROVENANCE.md) · [生成与求解](experiments/model.py) · [统计实现](experiments/metrics.py) · [运行参数](results/run.json) · [数据表说明](METHODS.md#数据文件)
