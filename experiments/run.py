@@ -90,7 +90,8 @@ def raw_rows(job, pairs, statuses):
     errors = angle(pairs, AXES[job.case.translation])
     for i, status in enumerate(statuses):
         values = [*pairs[i].ravel(), *errors[i]]
-        yield [job.name, job.case.translation, job.case.rotation, job.case.ratio,
+        yield [job.name, job.case.projection, job.case.translation, job.case.rotation,
+               job.case.ratio, job.case.z_ref,
                job.sigma, job.block, i, status,
                *(format(v, ".12g") if np.isfinite(v) else "" for v in values)]
 
@@ -115,7 +116,7 @@ def run(out, seed, workers, all_trials):
             io.TextIOWrapper(compressed, encoding="utf-8", newline="") as stream, \
             ProcessPoolExecutor(max_workers=workers) as pool:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow("case translation rotation ratio sigma_px block trial status "
+        writer.writerow("case projection translation rotation ratio z_ref sigma_px block trial status "
                         "v0_x v0_y v0_z star_x star_y star_z error_v0 error_star".split())
         for job, pairs, statuses in pool.map(simulate, jobs(seed)):
             data = row(job, pairs, statuses)

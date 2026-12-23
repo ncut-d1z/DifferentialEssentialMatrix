@@ -41,5 +41,5 @@
   "successful": 143918,
   "python": "3.12.16",
   "numpy": "2.3.5",
-  "raw": "figure8_trials.csv.gz"
+  "raw": "all_trials.csv.gz"
 }

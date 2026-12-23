@@ -74,6 +74,32 @@ class SimulationTests(unittest.TestCase):
                         self.assertLess(angle(pair.v0, sign*AXES[t]), 1e-9)
                         self.assertLess(angle(pair.star, sign*AXES[t]), 1e-4)
 
+    def test_candidate_agrees_with_direct_spectral_formula(self):
+        # Independent check of Eq. 65 without rotation matrices or acos.
+        # The extreme eigenvectors are the sum/difference bisectors.
+        for r in ("X", "Y", "Z", "-X"):
+            for sigma in (0.01, 0.9, 2.):
+                q, u = sample(Case(rotation=r), self.rng, sigma)
+                pair = solve(q, u, "perspective")
+                self.assertEqual(pair.status, "ok")
+                x, y = q[:, :2].T
+                a, b = u[:, :2].T
+                rows = np.column_stack((-b, a, x*b-y*a, x*x, 2*x*y, 2*x, y*y, 2*y, np.ones_like(x)))
+                e = np.linalg.svd(rows, full_matrices=False)[2][-1]
+                e /= np.linalg.norm(e[:3])
+                e *= np.sign(e[:3] @ pair.v0)
+                np.testing.assert_allclose(e[:3], pair.v0, atol=1e-11)
+                s = e[[[3, 4, 5], [4, 6, 7], [5, 7, 8]]]
+                (low, mid, high), basis = np.linalg.eigh(s)
+                low, high = min(low, 0), max(high, 0)
+                first = (2*high + mid - low)/3
+                last = (2*low + mid - high)/3
+                p = basis[:, 2] * np.sqrt(-last/(first-last))
+                m = basis[:, 0] * np.sqrt(first/(first-last))
+                options = np.array([p+m, p-m, -p+m, -p-m])
+                best = options[np.argmax(options @ e[:3])]
+                np.testing.assert_allclose(best, pair.star, atol=1e-9)
+
     def test_no_fabricated_pair_for_degenerate_input(self):
         q = np.tile([0., 0., 1.], (12, 1))
         for projection in ("perspective", "sphere"):
