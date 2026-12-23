@@ -14,8 +14,15 @@ from .run import save_table
 def audit(out):
     seed = json.loads((out/"run.json").read_text())["seed"]
     ref = AXES["X"]
-    rows = [r for r in read(out,"blocks") if r["profile"] == "matched"
-            and float(r["angle_deg"]) == 15 and float(r["sigma_px"]) == 2]
+    matched = [r for r in read(out,"blocks") if r["profile"] == "matched"]
+    grid = {}
+    for r in matched:
+        if float(r["sigma_px"]) > 0:
+            key = (int(r["angle_deg"]), float(r["sigma_px"]))
+            grid.setdefault(key, {})[int(r["block"])] = float(r["bias_star"])
+    bias_grid = np.array([[values[i] for i in range(BLOCKS)] for values in grid.values()])
+    p90, p95 = np.percentile(bias_grid,[90,95],axis=1)
+    rows = [r for r in matched if int(r["angle_deg"]) == 15 and float(r["sigma_px"]) == 2]
     assert len(rows) == BLOCKS
     estimates, diagnostics = [], []
     for i, row in enumerate(rows):
@@ -41,7 +48,13 @@ def audit(out):
                      bias_without=leave[j]) for j,v in enumerate(h)])
     b = col(diagnostics,"bias")
     save_table(out/"example_blocks.csv",diagnostics)
+    y = estimates[0][:,1]
     summary = dict(first=b[0], mean_of_biases=b.mean(),
+                   negative_y=int((y<0).sum()), positive_y=int((y>0).sum()),
+                   mean_negative_y=y[y<0].mean(), mean_positive_y=y[y>0].mean(),
+                   grid_cells=len(grid), first_above_p90=int((bias_grid[:,0]>p90).sum()),
+                   first_above_p95=int((bias_grid[:,0]>p95).sum()),
+                   mean_above_p95=int((bias_grid.mean(1)>p95).sum()),
                    pooled_bias=angle(np.concatenate(estimates).mean(0),ref),
                    **{f"p{p}": np.percentile(b,p) for p in (5,10,90,95)})
     save_table(out/"example_summary.csv",[summary])
