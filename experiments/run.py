@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager, ExitStack
 import csv
 from dataclasses import asdict, dataclass
 import gzip
@@ -105,26 +106,35 @@ def save_table(path, rows):
                              for k, v in data.items()})
 
 
+@contextmanager
+def trial_writer(path):
+    with path.open("wb") as file, \
+            gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0) as compressed, \
+            io.TextIOWrapper(compressed, encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow("case projection translation rotation ratio z_ref sigma_px block trial status "
+                        "v0_x v0_y v0_z star_x star_y star_z error_v0 error_star".split())
+        yield writer
+
+
 def run(out, seed, workers, all_trials):
     out.mkdir(exist_ok=True, parents=True)
     tables = {name: [] for name in ("figure8", "replicates", "pooled", "controls", "axes",
                                      "confirmation", "small_noise")}
     raw_name = "all_trials.csv.gz" if all_trials else "figure8_trials.csv.gz"
     total = valid = 0
-    with (out / raw_name).open("wb") as file, \
-            gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0) as compressed, \
-            io.TextIOWrapper(compressed, encoding="utf-8", newline="") as stream, \
-            ProcessPoolExecutor(max_workers=workers) as pool:
-        writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow("case projection translation rotation ratio z_ref sigma_px block trial status "
-                        "v0_x v0_y v0_z star_x star_y star_z error_v0 error_star".split())
+    with ExitStack() as stack, ProcessPoolExecutor(max_workers=workers) as pool:
+        primary_writer = stack.enter_context(trial_writer(out / "figure8_trials.csv.gz"))
+        full_writer = stack.enter_context(trial_writer(out / raw_name)) if all_trials else None
         for job, pairs, statuses in pool.map(simulate, jobs(seed)):
             data = row(job, pairs, statuses)
             total += data["attempted"]
             valid += data["ok"]
             primary = job.name == "figure8" and job.block == 0
-            if all_trials or primary:
-                writer.writerows(raw_rows(job, pairs, statuses))
+            if full_writer is not None:
+                full_writer.writerows(raw_rows(job, pairs, statuses))
+            if primary:
+                primary_writer.writerows(raw_rows(job, pairs, statuses))
             if job.name == "figure8":
                 if primary:
                     tables["figure8"].append(data)
@@ -155,5 +165,5 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=Path("results"))
     parser.add_argument("--seed", type=int, default=20261223)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--all-trials", action="store_true", help="save every trial instead of primary only")
+    parser.add_argument("--all-trials", action="store_true", help="also save every control and repeat trial")
     run(**vars(parser.parse_args()))
